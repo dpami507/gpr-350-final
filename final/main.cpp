@@ -5,6 +5,7 @@
 #include <cyclone/cyclone.h>
 #include <imgui.h>
 #include <rlImGui.h>
+#include "rlgl.h"
 
 #include <ew/camera.h>
 #include <ew/conversions.h>
@@ -19,15 +20,21 @@
 using namespace engine;
 
 struct AppSettings {
+    cyclone::real cor = 0.5;
+    cyclone::real friction = 0.5f;
 
-    cyclone::real mPlanetoidRadius = 1.5f;
-    cyclone::real mDavidMass = pow(10,9);
-    cyclone::real mTetraMass = pow(10,4);
-    cyclone::real mJaceMass = pow(10,6);
-    cyclone::real mPlanetoidLinDamping = 1.0f;
-    cyclone::real mPlanetoidAngDamping = 1.0f;
+    bool useOctree = true;
+    bool optimize = true;
 
+    bool debugOn = false;
+    float debugTimestep = 0.016f;
+    int collisionIterations = 20;
 }_appSettings;
+
+const int BALL_COUNT = 10000; //1024, 2048, 4096, 8192, 16384, 32768;
+const int ROOM_SIZE = 10;
+const int MAX_COLLISIONS = 500000;
+const int CELL_SIZE = 4;
 
 void initCamera(Camera& camera)
 {
@@ -48,72 +55,136 @@ void handleInput(Camera& camera, cyclone::real dt)
     }
     //Only allow movement if the cursor is hidden
     if (IsCursorHidden()) {
-        ew::UpdateFlyCamera(&camera, dt);
+        ew::UpdateFlyCamera(&camera, dt, 20);
     }
 }
 
+void draw(const std::vector<cyclone::Collider*>& colliders, Model* model)
+{
+    // draw
+    for (auto c : colliders)
+    {
+        model->transform = ew::CTR(c->getTransform());
+        DrawModel(*model, { 0, 0, 0 }, 1, (c->getType() == cyclone::ColliderType::Plane) ? GRAY : (c->getOverlapCount() > 0) ? RED : BLUE);
+        DrawModelWires(*model, { 0, 0, 0 }, 1, BLACK);
+    }
+}
+void drawInstanced(const Mesh& mesh, const Material& mat, const Matrix* transforms, int instances)
+{
+    DrawMeshInstanced(mesh, mat, transforms, instances);
+}
+
 int main() {
-   // Initialization \
-   --------------------------------------------------------------------------------------
+    // Initialization \
+    --------------------------------------------------------------------------------------
 
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
-    InitWindow(1280, 720, "final countdown?!");
+    InitWindow(1280, 720, "octing some trees");
+
+    Texture2D ballTex = LoadTexture("assets/joebiden.jpeg");
+    //Texture2D ballTex = LoadTexture("assets/vision.png");
+
+    Mesh sphereMesh = GenMeshSphere(0.5, 8, 8);
+    Material sphereMaterial = LoadMaterialDefault();
+    Shader shader = LoadShader("assets/sphereVert.glsl", "assets/sphereFrag.glsl");
+    sphereMaterial.shader = shader;
+
+    shader.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocationAttrib(shader, "instanceTransform");
+    sphereMaterial.maps[MATERIAL_MAP_DIFFUSE].texture = ballTex;
+
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_real_distribution<float> rot(0, 6.28);
+    std::uniform_real_distribution<float> dist(1, 150);
+    std::uniform_real_distribution<float> height(-5, 5);
+
+    // Optimization
+    cyclone::SpacialHashing hashing(CELL_SIZE);
+
+    // Create Planets
+    std::vector<cyclone::SphereCollider> colliders;
+    std::vector<cyclone::Rigidbody> rbs;
+
+    for (int i = 0; i < BALL_COUNT; i++)
+    {
+        cyclone::Rigidbody newRb = cyclone::Rigidbody();
+        rbs.emplace_back(newRb);
+    }
+    for (int i = 0; i < BALL_COUNT; i++)
+    {
+        cyclone::SphereCollider newCol(&rbs[i], cyclone::Matrix4(), 0.5);
+
+        float angle = rot(gen);
+        cyclone::Vector3 pos(cos(angle) * dist(gen), height(gen), sin(angle) * dist(gen));
+        rbs[i].setPosition(pos);
+        rbs[i].setLinearVelocity(-pos.unit() * 10);
+
+        colliders.emplace_back(newCol);
+    }
 
     rlImGuiSetup(true);
 
     Camera3D camera = { 0 };
     initCamera(camera);
 
-    Model sphereModel = LoadModelFromMesh(GenMeshSphere(_appSettings.mPlanetoidRadius, 16, 16 ));
-
-    cyclone::CollisionData ColData;
-    ColData.init(32);
-
-    cyclone::Rigidbody* DavidRigidBody = new cyclone::Rigidbody({ 0.0f, 0.0f, 0.0f }, { 0,0,0 }, { 0,0,0 },
-        _appSettings.mDavidMass, _appSettings.mPlanetoidLinDamping, _appSettings.mPlanetoidAngDamping);
-    cyclone::SphereCollider* DavidCollider = new cyclone::SphereCollider(DavidRigidBody, cyclone::Matrix4(), _appSettings.mPlanetoidRadius);
-    cyclone::GravityBody* PlanetDavid = new cyclone::GravityBody(DavidCollider);
-    cyclone::Rigidbody* TetraRigidBody = new cyclone::Rigidbody({ 0.0f, 0.0f, -50.0f }, { 25,0,0 }, { 0,0,0 },
-        _appSettings.mTetraMass, _appSettings.mPlanetoidLinDamping, _appSettings.mPlanetoidAngDamping);
-    cyclone::SphereCollider* TetraCollider = new cyclone::SphereCollider(TetraRigidBody, cyclone::Matrix4(),_appSettings.mPlanetoidRadius);
-    cyclone::GravityBody* PlanetTetra = new cyclone::GravityBody(TetraCollider);
-    cyclone::Rigidbody* JaceRigidBody = new cyclone::Rigidbody({ 0.0f, 0.0f, -25.0f }, { 50,0,0 }, { 0,0,0 },
-        _appSettings.mJaceMass, _appSettings.mPlanetoidLinDamping, _appSettings.mPlanetoidAngDamping);
-    cyclone::SphereCollider* JaceCollider = new cyclone::SphereCollider(JaceRigidBody, cyclone::Matrix4(),_appSettings.mPlanetoidRadius);
-    cyclone::GravityBody* PlanetJace = new cyclone::GravityBody(JaceCollider);
-
-    std::vector<cyclone::GravityBody*> planets;
-
-    planets.push_back(PlanetDavid);
-    planets.push_back(PlanetTetra);
-    planets.push_back(PlanetJace);
+    cyclone::ContactResolver* resolver = new cyclone::ContactResolver(_appSettings.collisionIterations, 0.01f, 0.01f);
+    cyclone::CollisionData* data = new cyclone::CollisionData();
+    data->setCoeffRestitution(_appSettings.cor); // this could cause problems but probably works fine
+    data->setFriction(_appSettings.friction);
+    data->init(MAX_COLLISIONS);
 
     Debug::success() << "Application Started";
+
+    Timer collisionTimer;
+    Timer insertionTimer;
 
     while (!WindowShouldClose()) {
         //Seconds between previous frame and this one
         float deltaTime = GetFrameTime();
         handleInput(camera, deltaTime);
 
-        for (int i = 0; i < planets.size(); i++)
-        {
-            planets[i]->update();
-            planets[i]->integrate(deltaTime);
-        }
-
-        ColData.setToStart();
-
-        for (int i = 0; i < planets.size(); i++)
-        {
-            for (int j = i + 1; j < planets.size(); j++)
+        // if debug is on, we only update a frame when a button is pressed.
+        if (_appSettings.debugOn) {
+            // update rigidbody
+            for (cyclone::Rigidbody& rb : rbs)
             {
-                cyclone::GravityBody::calcGravForce(planets[i], planets[j]);
-                cyclone::CollisionTests::checkCollide(planets[i]->getCollider(), planets[j]->getCollider(), &ColData);
+                rb.integrate(deltaTime);
             }
+            // update internals
+            for (cyclone::Collider& c : colliders)
+            {
+                c.updateInternals();
+            }
+            data->setToStart();
+
+            // clear map and insert
+            insertionTimer.start();
+            hashing.clear();
+            for (cyclone::Collider& c : colliders)
+            {
+                hashing.insert(&c);
+            }
+            insertionTimer.stop();
+
+            // query collisions
+            collisionTimer.start();
+            std::vector<std::pair<cyclone::Collider*, cyclone::Collider*>> pairs;
+            hashing.queryPossiblePairs(pairs);
+            for (auto& p : pairs)
+            {
+                // check for overlap
+                bool hit = cyclone::CollisionTests::checkCollide(p.first, p.second, data);
+                if (hit)
+                {
+                    p.first->incrementOverlapCount();
+                    p.second->incrementOverlapCount();
+                }
+            }
+            collisionTimer.stop();
+
+            // resolve
+            resolver->resolveContacts(data->getArray(), data->getCount(), deltaTime);
         }
-
-        cyclone::ContactResolver::resolveContacts(ColData.getArray(), ColData.getCount(), deltaTime);
-
         //Drawing
         BeginDrawing();
 
@@ -121,48 +192,95 @@ int main() {
         BeginMode3D(camera);
         ClearBackground(WHITE);
 
-        for (int i = 0; i < planets.size(); i++)
+        Matrix* sphereMatricies = (Matrix*)MemAlloc(BALL_COUNT * sizeof(Matrix));
+        for (int i = 0; i < BALL_COUNT; i++)
         {
-            sphereModel.transform = ew::CTR(planets[i]->getTransform());
-            DrawModel(sphereModel, { 0,0,0 }, 1.0f, BLUE);
-            DrawModelWires(sphereModel, { 0,0,0 }, 1.0f, BLACK);
+            sphereMatricies[i] = ew::CTR(colliders[i].getTransform());
         }
 
-        DrawGrid(100, 1);
+        drawInstanced(sphereMesh, sphereMaterial, sphereMatricies, BALL_COUNT);
 
         EndMode3D();
 
         //Outside of 3D mode, we can draw 2D things directly to the screen in pixel coordinates
         DrawFPS(GetScreenWidth() - 128, 16);
 
+        MemFree(sphereMatricies);
+
         //ImGUI
         rlImGuiBegin();
         ImGui::Begin("SETTINGS");
 
-        ImGui::BeginDisabled();
+        std::string ballText = "Balls: " + std::to_string(BALL_COUNT);
+        ImGui::Text(ballText.c_str());
 
-        Vector3 ddp = ew::CTR(PlanetDavid->getAxis(3));
-        Vector3 ddv = ew::CTR(PlanetDavid->getCollider()->getRigidbody()->getLinearVelocity());
-        ImGui::DragFloat3("David Pos", &ddp.x);
-        ImGui::DragFloat3("David Vel", &ddv.x);
+        std::string collisionText = "Collision Calculate: " + std::to_string(collisionTimer.getElapsedTime()) + "ms";
+        std::string insertionText = "Insertion Calculate: " + std::to_string(insertionTimer.getElapsedTime()) + "ms";
+        ImGui::Text(collisionText.c_str());
+        ImGui::Text(insertionText.c_str());
 
-        Vector3 ttp = ew::CTR(PlanetTetra->getAxis(3));
-        Vector3 ttv = ew::CTR(PlanetTetra->getCollider()->getRigidbody()->getLinearVelocity());
-        ImGui::DragFloat3("Tetra Pos", &ttp.x);
-        ImGui::DragFloat3("Tetra Vel", &ttv.x);
+        // debug options I added to see if collisions were working correctly
+        ImGui::Checkbox("Debug: ", &_appSettings.debugOn);
+        ImGui::SliderFloat("Debug Timestep", &_appSettings.debugTimestep, 0.001f, 0.100f);
+        if(ImGui::DragInt("Collision Iterations", &_appSettings.collisionIterations)) {
+            resolver->setCollisionIterations(_appSettings.collisionIterations);
+        }
+        if (ImGui::Button("Next Frame")) {
+            deltaTime = _appSettings.debugTimestep;
+            // update rigidbody
+            for (cyclone::Rigidbody& rb : rbs)
+            {
+                rb.integrate(deltaTime);
+            }
+            // update internals
+            for (cyclone::Collider& c : colliders)
+            {
+                c.updateInternals();
+            }
+            data->setToStart();
 
-        Vector3 jjp = ew::CTR(PlanetJace->getAxis(3));
-        Vector3 jjv = ew::CTR(PlanetJace->getCollider()->getRigidbody()->getLinearVelocity());
-        ImGui::DragFloat3("Jace Pos", &jjp.x);
-        ImGui::DragFloat3("Jace Vel", &jjv.x);
+            // clear map and insert
+            insertionTimer.start();
+            hashing.clear();
+            for (cyclone::Collider& c : colliders)
+            {
+                hashing.insert(&c);
+            }
+            insertionTimer.stop();
 
-        ImGui::EndDisabled();
+            // query collisions
+            collisionTimer.start();
+            std::vector<std::pair<cyclone::Collider*, cyclone::Collider*>> pairs;
+            hashing.queryPossiblePairs(pairs);
+            for (auto& p : pairs)
+            {
+                // check for overlap
+                bool hit = cyclone::CollisionTests::checkCollide(p.first, p.second, data);
+                if (hit)
+                {
+                    p.first->incrementOverlapCount();
+                    p.second->incrementOverlapCount();
+                }
+            }
+            collisionTimer.stop();
+
+            // resolve
+            resolver->resolveContacts(data->getArray(), data->getCount(), deltaTime);
+        
+        }
 
         ImGui::End();
         rlImGuiEnd();
 
         EndDrawing();
     }
+
+    data->cleanup();
+
+    UnloadMaterial(sphereMaterial);
+    UnloadTexture(ballTex);
+    UnloadMesh(sphereMesh);
+    //UnloadShader(shader);
 
     CloseWindow();
 
