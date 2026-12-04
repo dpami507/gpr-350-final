@@ -34,7 +34,7 @@ struct AppSettings {
     cyclone::real mPlanetoidAngDamping = 1.0f;
 }_appSettings;
 
-const int BALL_COUNT = 1000; //1024, 2048, 4096, 8192, 16384, 32768;
+const int BALL_COUNT = 1024; //1024, 2048, 4096, 8192, 16384, 32768;
 const int ROOM_SIZE = 10;
 const int MAX_COLLISIONS = 500000;
 const int CELL_SIZE = 4;
@@ -61,17 +61,6 @@ void handleInput(Camera& camera, cyclone::real dt)
         ew::UpdateFlyCamera(&camera, dt, 20);
     }
 }
-
-void draw(const std::vector<cyclone::Collider*>& colliders, Model* model)
-{
-    // draw
-    for (auto c : colliders)
-    {
-        model->transform = ew::CTR(c->getTransform());
-        DrawModel(*model, { 0, 0, 0 }, 1, (c->getType() == cyclone::ColliderType::Plane) ? GRAY : (c->getOverlapCount() > 0) ? RED : BLUE);
-        DrawModelWires(*model, { 0, 0, 0 }, 1, BLACK);
-    }
-}
 void drawInstanced(const Mesh& mesh, const Material& mat, const Matrix* transforms, int instances)
 {
     DrawMeshInstanced(mesh, mat, transforms, instances);
@@ -82,11 +71,12 @@ void registerPlanet(
     std::vector<cyclone::GravityBody>& planetList,
     const cyclone::Vector3& pos,
     const cyclone::Vector3& vel,
-    cyclone::real mass
+    cyclone::real mass, 
+    cyclone::real radius 
 )
 {
     rbList.emplace_back();
-    colList.emplace_back(cyclone::SphereCollider(&rbList[rbList.size() - 1], cyclone::Matrix4(), 0.5));
+    colList.emplace_back(cyclone::SphereCollider(&rbList[rbList.size() - 1], cyclone::Matrix4(), radius));
     planetList.emplace_back(cyclone::GravityBody(&colList[colList.size() - 1]));
 
     rbList[rbList.size() - 1].setPosition(pos);
@@ -137,10 +127,11 @@ int main() {
         cyclone::Vector3 vel = (-pos.unit() % cyclone::Vector3::UP) * 20;
         cyclone::real mass = pow(10, 4);
 
-        registerPlanet(rbs, colliders, gbs, pos, vel, mass);
+        registerPlanet(rbs, colliders, gbs, pos, vel, mass, 1);
     }
     // sun
-    registerPlanet(rbs, colliders, gbs, cyclone::Vector3(), cyclone::Vector3(), pow(10, 8.6));
+
+    registerPlanet(rbs, colliders, gbs, cyclone::Vector3(), cyclone::Vector3(0, 1, 0), pow(10, 8.6), 3);
 
     rlImGuiSetup(true);
 
@@ -227,9 +218,8 @@ int main() {
         Matrix* sphereMatricies = (Matrix*)MemAlloc(BALL_COUNT * sizeof(Matrix));
         for (int i = 0; i < BALL_COUNT; i++)
         {
-            sphereMatricies[i] = ew::CTR(colliders[i].getTransform());
+            sphereMatricies[i] = MatrixScale(colliders[i].getRadius(), colliders[i].getRadius(), colliders[i].getRadius()) * ew::CTR(colliders[i].getTransform());
         }
-
         drawInstanced(sphereMesh, sphereMaterial, sphereMatricies, BALL_COUNT);
 
         EndMode3D();

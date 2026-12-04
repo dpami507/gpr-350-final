@@ -21,8 +21,8 @@ namespace cyclone
 		const real boundingLength = collider->getBoundingLength();
 
 		// Check for overlap between neighboring grids
-		Vector3 axis[3] = {
-			{1,0,0}, {0,1,0}, {0,0,1}
+		Vector3 axis[7] = {
+			{1,0,0}, {0,1,0}, {0,0,1}, {1,1,0}, {0,1,1}, {1,0,1}, {1,1,1}
 		};
 		for (Vector3& a : axis)
 		{
