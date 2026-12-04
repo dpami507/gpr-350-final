@@ -29,9 +29,12 @@ struct AppSettings {
     bool debugOn = false;
     float debugTimestep = 0.016f;
     int collisionIterations = 20;
+
+    cyclone::real mPlanetoidLinDamping = 1.0f;
+    cyclone::real mPlanetoidAngDamping = 1.0f;
 }_appSettings;
 
-const int BALL_COUNT = 10000; //1024, 2048, 4096, 8192, 16384, 32768;
+const int BALL_COUNT = 1000; //1024, 2048, 4096, 8192, 16384, 32768;
 const int ROOM_SIZE = 10;
 const int MAX_COLLISIONS = 500000;
 const int CELL_SIZE = 4;
@@ -73,6 +76,23 @@ void drawInstanced(const Mesh& mesh, const Material& mat, const Matrix* transfor
 {
     DrawMeshInstanced(mesh, mat, transforms, instances);
 }
+void registerPlanet( 
+    std::vector<cyclone::Rigidbody>& rbList, 
+    std::vector<cyclone::SphereCollider>& colList, 
+    std::vector<cyclone::GravityBody>& planetList,
+    const cyclone::Vector3& pos,
+    const cyclone::Vector3& vel,
+    cyclone::real mass
+)
+{
+    rbList.emplace_back();
+    colList.emplace_back(cyclone::SphereCollider(&rbList[rbList.size() - 1], cyclone::Matrix4(), 0.5));
+    planetList.emplace_back(cyclone::GravityBody(&colList[colList.size() - 1]));
+
+    rbList[rbList.size() - 1].setPosition(pos);
+    rbList[rbList.size() - 1].setLinearVelocity(vel);
+    rbList[rbList.size() - 1].setMass(mass);
+}
 
 int main() {
     // Initialization \
@@ -81,8 +101,8 @@ int main() {
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
     InitWindow(1280, 720, "octing some trees");
 
-    Texture2D ballTex = LoadTexture("assets/joebiden.jpeg");
-    //Texture2D ballTex = LoadTexture("assets/vision.png");
+    //Texture2D ballTex = LoadTexture("assets/joebiden.jpeg");
+    Texture2D ballTex = LoadTexture("assets/vision.png");
 
     Mesh sphereMesh = GenMeshSphere(0.5, 8, 8);
     Material sphereMaterial = LoadMaterialDefault();
@@ -95,7 +115,7 @@ int main() {
     std::random_device rd;
     std::mt19937 gen(rd());
     std::uniform_real_distribution<float> rot(0, 6.28);
-    std::uniform_real_distribution<float> dist(1, 150);
+    std::uniform_real_distribution<float> dist(45, 50);
     std::uniform_real_distribution<float> height(-5, 5);
 
     // Optimization
@@ -103,24 +123,24 @@ int main() {
 
     // Create Planets
     std::vector<cyclone::SphereCollider> colliders;
+    colliders.reserve(BALL_COUNT);
     std::vector<cyclone::Rigidbody> rbs;
+    rbs.reserve(BALL_COUNT);
+    std::vector<cyclone::GravityBody> gbs;
+    gbs.reserve(BALL_COUNT);
 
-    for (int i = 0; i < BALL_COUNT; i++)
+    // asteriods
+    for (int i = 0; i < BALL_COUNT - 1; i++)
     {
-        cyclone::Rigidbody newRb = cyclone::Rigidbody();
-        rbs.emplace_back(newRb);
-    }
-    for (int i = 0; i < BALL_COUNT; i++)
-    {
-        cyclone::SphereCollider newCol(&rbs[i], cyclone::Matrix4(), 0.5);
-
         float angle = rot(gen);
         cyclone::Vector3 pos(cos(angle) * dist(gen), height(gen), sin(angle) * dist(gen));
-        rbs[i].setPosition(pos);
-        rbs[i].setLinearVelocity(-pos.unit() * 10);
+        cyclone::Vector3 vel = (-pos.unit() % cyclone::Vector3::UP) * 20;
+        cyclone::real mass = pow(10, 4);
 
-        colliders.emplace_back(newCol);
+        registerPlanet(rbs, colliders, gbs, pos, vel, mass);
     }
+    // sun
+    registerPlanet(rbs, colliders, gbs, cyclone::Vector3(), cyclone::Vector3(), pow(10, 8.6));
 
     rlImGuiSetup(true);
 
@@ -137,6 +157,7 @@ int main() {
 
     Timer collisionTimer;
     Timer insertionTimer;
+    Timer gravityTimer;
 
     while (!WindowShouldClose()) {
         //Seconds between previous frame and this one
@@ -144,7 +165,7 @@ int main() {
         handleInput(camera, deltaTime);
 
         // if debug is on, we only update a frame when a button is pressed.
-        if (_appSettings.debugOn) {
+        if (!_appSettings.debugOn) {
             // update rigidbody
             for (cyclone::Rigidbody& rb : rbs)
             {
@@ -156,6 +177,17 @@ int main() {
                 c.updateInternals();
             }
             data->setToStart();
+
+            // do planetary gravity
+            gravityTimer.start();
+            for (int i = 0; i < gbs.size(); i++)
+            {
+                for (int j = i + 1; j < gbs.size(); j++)
+                {
+                    cyclone::GravityBody::calcGravForce(&gbs[i], &gbs[j]);
+                }
+            }
+            gravityTimer.stop();
 
             // clear map and insert
             insertionTimer.start();
@@ -216,8 +248,10 @@ int main() {
 
         std::string collisionText = "Collision Calculate: " + std::to_string(collisionTimer.getElapsedTime()) + "ms";
         std::string insertionText = "Insertion Calculate: " + std::to_string(insertionTimer.getElapsedTime()) + "ms";
+        std::string gravityText = "Gravity Calculate: " + std::to_string(gravityTimer.getElapsedTime()) + "ms";
         ImGui::Text(collisionText.c_str());
         ImGui::Text(insertionText.c_str());
+        ImGui::Text(gravityText.c_str());
 
         // debug options I added to see if collisions were working correctly
         ImGui::Checkbox("Debug: ", &_appSettings.debugOn);

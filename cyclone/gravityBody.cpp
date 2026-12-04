@@ -25,9 +25,10 @@ namespace cyclone
 	{
 		Vector3 diff = a->mCol->getAxis(3) - b->mCol->getAxis(3);
 		real dist = diff.magnitude();
-		Vector3 dir = diff.unit();
 
 		if (dist == 0) return;
+
+		Vector3 dir = diff.unit();
 
 		real aMagnitude = a->getMass() * (GRAVCONST * b->getMass()) / (dist*dist);
 		real bMagnitude = b->getMass() * (GRAVCONST * a->getMass()) / (dist*dist);
