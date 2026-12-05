@@ -14,6 +14,8 @@
 #include <engine/Debug.h>
 #include "engine/timer.h"
 
+#include "engine/PlanetManager.h"
+
 #include <random>
 #include <chrono>
 
@@ -61,28 +63,6 @@ void handleInput(Camera& camera, cyclone::real dt)
         ew::UpdateFlyCamera(&camera, dt, 20);
     }
 }
-void drawInstanced(const Mesh& mesh, const Material& mat, const Matrix* transforms, int instances)
-{
-    DrawMeshInstanced(mesh, mat, transforms, instances);
-}
-void registerPlanet( 
-    std::vector<cyclone::Rigidbody>& rbList, 
-    std::vector<cyclone::SphereCollider>& colList, 
-    std::vector<cyclone::GravityBody>& planetList,
-    const cyclone::Vector3& pos,
-    const cyclone::Vector3& vel,
-    cyclone::real mass, 
-    cyclone::real radius 
-)
-{
-    rbList.emplace_back();
-    colList.emplace_back(cyclone::SphereCollider(&rbList[rbList.size() - 1], cyclone::Matrix4(), radius));
-    planetList.emplace_back(cyclone::GravityBody(&colList[colList.size() - 1]));
-
-    rbList[rbList.size() - 1].setPosition(pos);
-    rbList[rbList.size() - 1].setLinearVelocity(vel);
-    rbList[rbList.size() - 1].setMass(mass);
-}
 
 int main() {
     // Initialization \
@@ -91,16 +71,11 @@ int main() {
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
     InitWindow(1280, 720, "octing some trees");
 
-    //Texture2D ballTex = LoadTexture("assets/joebiden.jpeg");
-    Texture2D ballTex = LoadTexture("assets/vision.png");
+    PlanetManager planetManger;
+    planetManger.init(BALL_COUNT);
 
-    Mesh sphereMesh = GenMeshSphere(0.5, 8, 8);
-    Material sphereMaterial = LoadMaterialDefault();
-    Shader shader = LoadShader("assets/sphereVert.glsl", "assets/sphereFrag.glsl");
-    sphereMaterial.shader = shader;
-
-    shader.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocationAttrib(shader, "instanceTransform");
-    sphereMaterial.maps[MATERIAL_MAP_DIFFUSE].texture = ballTex;
+    planetManger.loadTexture("vision", "assets/vision.png");
+    planetManger.loadTexture("biden", "assets/joebiden.jpeg");
 
     std::random_device rd;
     std::mt19937 gen(rd());
@@ -111,14 +86,6 @@ int main() {
     // Optimization
     cyclone::SpacialHashing hashing(CELL_SIZE);
 
-    // Create Planets
-    std::vector<cyclone::SphereCollider> colliders;
-    colliders.reserve(BALL_COUNT);
-    std::vector<cyclone::Rigidbody> rbs;
-    rbs.reserve(BALL_COUNT);
-    std::vector<cyclone::GravityBody> gbs;
-    gbs.reserve(BALL_COUNT);
-
     // asteriods
     for (int i = 0; i < BALL_COUNT - 1; i++)
     {
@@ -127,11 +94,10 @@ int main() {
         cyclone::Vector3 vel = (-pos.unit() % cyclone::Vector3::UP) * 20;
         cyclone::real mass = pow(10, 4);
 
-        registerPlanet(rbs, colliders, gbs, pos, vel, mass, 1);
+        planetManger.registerPlanet(pos, vel, mass, 1, "biden");
     }
     // sun
-
-    registerPlanet(rbs, colliders, gbs, cyclone::Vector3(), cyclone::Vector3(0, 1, 0), pow(10, 8.6), 3);
+    planetManger.registerPlanet(cyclone::Vector3(), cyclone::Vector3::UP, pow(10, 8.6), 3, "vision");
 
     rlImGuiSetup(true);
 
@@ -158,35 +124,22 @@ int main() {
         // if debug is on, we only update a frame when a button is pressed.
         if (!_appSettings.debugOn) {
             // update rigidbody
-            for (cyclone::Rigidbody& rb : rbs)
-            {
-                rb.integrate(deltaTime);
-            }
+            planetManger.integrateRigidbodies(deltaTime);
             // update internals
-            for (cyclone::Collider& c : colliders)
-            {
-                c.updateInternals();
-            }
+            planetManger.updateColliders();
+
             data->setToStart();
 
             // do planetary gravity
             gravityTimer.start();
-            for (int i = 0; i < gbs.size(); i++)
-            {
-                for (int j = i + 1; j < gbs.size(); j++)
-                {
-                    cyclone::GravityBody::calcGravForce(&gbs[i], &gbs[j]);
-                }
-            }
+            planetManger.calculateGravity();
             gravityTimer.stop();
 
             // clear map and insert
             insertionTimer.start();
             hashing.clear();
-            for (cyclone::Collider& c : colliders)
-            {
+            for (cyclone::Collider& c : planetManger.getColliders())
                 hashing.insert(&c);
-            }
             insertionTimer.stop();
 
             // query collisions
@@ -215,19 +168,12 @@ int main() {
         BeginMode3D(camera);
         ClearBackground(WHITE);
 
-        Matrix* sphereMatricies = (Matrix*)MemAlloc(BALL_COUNT * sizeof(Matrix));
-        for (int i = 0; i < BALL_COUNT; i++)
-        {
-            sphereMatricies[i] = MatrixScale(colliders[i].getRadius(), colliders[i].getRadius(), colliders[i].getRadius()) * ew::CTR(colliders[i].getTransform());
-        }
-        drawInstanced(sphereMesh, sphereMaterial, sphereMatricies, BALL_COUNT);
+        planetManger.draw();
 
         EndMode3D();
 
         //Outside of 3D mode, we can draw 2D things directly to the screen in pixel coordinates
         DrawFPS(GetScreenWidth() - 128, 16);
-
-        MemFree(sphereMatricies);
 
         //ImGUI
         rlImGuiBegin();
@@ -252,21 +198,15 @@ int main() {
         if (ImGui::Button("Next Frame")) {
             deltaTime = _appSettings.debugTimestep;
             // update rigidbody
-            for (cyclone::Rigidbody& rb : rbs)
-            {
-                rb.integrate(deltaTime);
-            }
+            planetManger.integrateRigidbodies(deltaTime);
             // update internals
-            for (cyclone::Collider& c : colliders)
-            {
-                c.updateInternals();
-            }
+            planetManger.updateColliders();
             data->setToStart();
 
             // clear map and insert
             insertionTimer.start();
             hashing.clear();
-            for (cyclone::Collider& c : colliders)
+            for (cyclone::Collider& c : planetManger.getColliders())
             {
                 hashing.insert(&c);
             }
@@ -300,11 +240,6 @@ int main() {
     }
 
     data->cleanup();
-
-    UnloadMaterial(sphereMaterial);
-    UnloadTexture(ballTex);
-    UnloadMesh(sphereMesh);
-    //UnloadShader(shader);
 
     CloseWindow();
 
