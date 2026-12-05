@@ -36,7 +36,7 @@ struct AppSettings {
     cyclone::real mPlanetoidAngDamping = 1.0f;
 }_appSettings;
 
-const int BALL_COUNT = 1024; //1024, 2048, 4096, 8192, 16384, 32768;
+const int BALL_COUNT = 16384; //1024, 2048, 4096, 8192, 16384, 32768;
 const int ROOM_SIZE = 10;
 const int MAX_COLLISIONS = 500000;
 const int CELL_SIZE = 4;
@@ -77,11 +77,13 @@ int main() {
     planetManger.loadTexture("vision", "assets/vision.png");
     planetManger.loadTexture("biden", "assets/joebiden.jpeg");
 
+    planetManger.loadGravityCompute("assets/gravityCompute.glsl");
+
     std::random_device rd;
     std::mt19937 gen(rd());
     std::uniform_real_distribution<float> rot(0, 6.28);
-    std::uniform_real_distribution<float> dist(45, 50);
-    std::uniform_real_distribution<float> height(-5, 5);
+    std::uniform_real_distribution<float> dist(125, 175);
+    std::uniform_real_distribution<float> height(-20, 20);
 
     // Optimization
     cyclone::SpacialHashing hashing(CELL_SIZE);
@@ -97,7 +99,7 @@ int main() {
         planetManger.registerPlanet(pos, vel, mass, 1, "biden");
     }
     // sun
-    planetManger.registerPlanet(cyclone::Vector3(), cyclone::Vector3::UP, pow(10, 8.6), 3, "vision");
+    planetManger.registerPlanet(cyclone::Vector3(), cyclone::Vector3::UP, pow(10, 9), 3, "vision");
 
     rlImGuiSetup(true);
 
@@ -114,7 +116,11 @@ int main() {
 
     Timer collisionTimer;
     Timer insertionTimer;
-    Timer gravityTimer;
+    Timer readComputeTimer;
+    Timer updateGravitySSBOTimer;
+    Timer dispatchTimer;
+
+    planetManger.initGravityBuffers();
 
     while (!WindowShouldClose()) {
         //Seconds between previous frame and this one
@@ -130,10 +136,19 @@ int main() {
 
             data->setToStart();
 
+            // update computeSSBO
+            updateGravitySSBOTimer.start();
+            planetManger.updateGravitySSBO();
+            updateGravitySSBOTimer.stop();
+
             // do planetary gravity
-            gravityTimer.start();
-            planetManger.calculateGravity();
-            gravityTimer.stop();
+            readComputeTimer.start();
+            planetManger.readComputeResults();
+            readComputeTimer.stop();
+
+            dispatchTimer.start();
+            planetManger.dispatchGravityCompute();
+            dispatchTimer.stop();
 
             // clear map and insert
             insertionTimer.start();
@@ -184,15 +199,19 @@ int main() {
 
         std::string collisionText = "Collision Calculate: " + std::to_string(collisionTimer.getElapsedTime()) + "ms";
         std::string insertionText = "Insertion Calculate: " + std::to_string(insertionTimer.getElapsedTime()) + "ms";
-        std::string gravityText = "Gravity Calculate: " + std::to_string(gravityTimer.getElapsedTime()) + "ms";
+        std::string gravity1Text = "Read Compute: " + std::to_string(readComputeTimer.getElapsedTime()) + "ms";
+        std::string gravity2Text = "Update SSBOs: " + std::to_string(updateGravitySSBOTimer.getElapsedTime()) + "ms";
+        std::string gravity3Text = "Distpatch: " + std::to_string(dispatchTimer.getElapsedTime()) + "ms";
         ImGui::Text(collisionText.c_str());
         ImGui::Text(insertionText.c_str());
-        ImGui::Text(gravityText.c_str());
+        ImGui::Text(gravity1Text.c_str());
+        ImGui::Text(gravity2Text.c_str());
+        ImGui::Text(gravity3Text.c_str());
 
         // debug options I added to see if collisions were working correctly
         ImGui::Checkbox("Debug: ", &_appSettings.debugOn);
         ImGui::SliderFloat("Debug Timestep", &_appSettings.debugTimestep, 0.001f, 0.100f);
-        if(ImGui::DragInt("Collision Iterations", &_appSettings.collisionIterations)) {
+        if(ImGui::DragInt("Collision Iterations", &_appSettings.collisionIterations, 1, 1, 50)) {
             resolver->setCollisionIterations(_appSettings.collisionIterations);
         }
         if (ImGui::Button("Next Frame")) {
