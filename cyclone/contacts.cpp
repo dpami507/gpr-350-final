@@ -250,9 +250,6 @@ void Contact::applyVelocityChange(Vector3 velChange[2], Vector3 rotChange[2]) {
 	mBodies[0]->setLinearVelocity(mBodies[0]->getLinearVelocity() + velChange[0]);
 	mBodies[0]->setAngularVelocity(mBodies[0]->getAngularVelocity() + rotChange[0]);
 
-	//mBodies[0]->addForce(velChange[0]); these are wrong
-	//mBodies[0]->addTorque(rotChange[0]);
-
 	// do the same to the second body if it exists
 	if (mBodies[1]) {
 		// split the impulse into linear and rotation parts
@@ -374,8 +371,8 @@ std::map<std::pair<cyclone::ColliderType, cyclone::ColliderType>, std::function<
 bool CollisionTests::checkCollide(Collider* c1, Collider* c2, CollisionData* data)
 {
 	// get both types
-	auto c1Type = c1->getType();
-	auto c2Type = c2->getType();
+	cyclone::ColliderType c1Type = c1->getType();
+	cyclone::ColliderType c2Type = c2->getType();
 
 	// try and find if its in the first type
 	auto it1 = mMap.find({ c1Type, c2Type });
@@ -399,19 +396,6 @@ int CollisionTests::SphereSphereCollide(const SphereCollider& a, const SphereCol
 	Vector3 offset = a.getAxis(3) - b.getAxis(3);
 	real dist = offset.squareMagnitude();
 	real radiiSum = a.getRadius() + b.getRadius();
-
-	//// debug stuff:
-	//Vector3 posA = a.getAxis(3);
-	//Vector3 posB = b.getAxis(3);
-	//Vector3 pointTest = posA - (offset / 2);
-	//// output
-	//std::cout << "Sphere A: " << posA << "\n";
-	//std::cout << "Sphere B: " << posB << "\n";
-	//std::cout << "Contact point: " << pointTest << "\n";
-
-	//std::cout << "Contact Difference A: " << (pointTest - a.getRigidbody()->getPos()) << "\n";
-	//std::cout << "Contact Difference B: " << (pointTest - b.getRigidbody()->getPos()) << "\n";
-
 
 	// early out if there is no penetration
 	if (dist >= radiiSum) return 0;

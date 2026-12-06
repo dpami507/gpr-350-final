@@ -12,7 +12,7 @@
 
 #include <engine/helpers.h>
 #include <engine/Debug.h>
-#include "engine/timer.h"
+#include "engine/TimerRegistry.h"
 
 #include "engine/PlanetManager.h"
 
@@ -36,7 +36,7 @@ struct AppSettings {
     cyclone::real mPlanetoidAngDamping = 1.0f;
 }_appSettings;
 
-const int BALL_COUNT = 16384; //1024, 2048, 4096, 8192, 16384, 32768;
+const int BALL_COUNT = 8192; //1024, 2048, 4096, 8192, 16384, 32768;
 const int ROOM_SIZE = 10;
 const int MAX_COLLISIONS = 500000;
 const int CELL_SIZE = 4;
@@ -114,53 +114,71 @@ int main() {
 
     Debug::success() << "Application Started";
 
-    Timer collisionTimer;
-    Timer insertionTimer;
-    Timer readComputeTimer;
-    Timer updateGravitySSBOTimer;
-    Timer dispatchTimer;
+    TimerRegistry timerRegistry;
+    timerRegistry.createTimer("Total Frame");
+
+    timerRegistry.createTimer("Update Planets");
+
+    timerRegistry.createTimer("Update Gravity SSBO");
+    timerRegistry.createTimer("Read Compute");
+    timerRegistry.createTimer("Dispatch");
+
+    timerRegistry.createTimer("Insertion");
+    timerRegistry.createTimer("Collision Query");
+    timerRegistry.createTimer("Collision Check");
+    timerRegistry.createTimer("Collision Resolve");
+
+    timerRegistry.createTimer("Draw Call");
 
     planetManger.initGravityBuffers();
 
     while (!WindowShouldClose()) {
+
+        timerRegistry.startTimer("Total Frame");
+
         //Seconds between previous frame and this one
         float deltaTime = GetFrameTime();
         handleInput(camera, deltaTime);
 
         // if debug is on, we only update a frame when a button is pressed.
         if (!_appSettings.debugOn) {
-            // update rigidbody
+
+            timerRegistry.startTimer("Update Planets");
+            // update rigidbody & internals
             planetManger.integrateRigidbodies(deltaTime);
-            // update internals
             planetManger.updateColliders();
+            timerRegistry.stopTimer("Update Planets");
 
             data->setToStart();
 
             // update computeSSBO
-            updateGravitySSBOTimer.start();
+            timerRegistry.startTimer("Update Gravity SSBO");
             planetManger.updateGravitySSBO();
-            updateGravitySSBOTimer.stop();
+            timerRegistry.stopTimer("Update Gravity SSBO");
 
             // do planetary gravity
-            readComputeTimer.start();
+            timerRegistry.startTimer("Read Compute");
             planetManger.readComputeResults();
-            readComputeTimer.stop();
+            timerRegistry.stopTimer("Read Compute");
 
-            dispatchTimer.start();
+            timerRegistry.startTimer("Dispatch");
             planetManger.dispatchGravityCompute();
-            dispatchTimer.stop();
+            timerRegistry.stopTimer("Dispatch");
 
             // clear map and insert
-            insertionTimer.start();
+            timerRegistry.startTimer("Insertion");
             hashing.clear();
             for (cyclone::Collider& c : planetManger.getColliders())
                 hashing.insert(&c);
-            insertionTimer.stop();
+            timerRegistry.stopTimer("Insertion");
 
             // query collisions
-            collisionTimer.start();
+            timerRegistry.startTimer("Collision Query");
             std::vector<std::pair<cyclone::Collider*, cyclone::Collider*>> pairs;
             hashing.queryPossiblePairs(pairs);
+            timerRegistry.stopTimer("Collision Query");
+
+            timerRegistry.startTimer("Collision Check");
             for (auto& p : pairs)
             {
                 // check for overlap
@@ -171,21 +189,27 @@ int main() {
                     p.second->incrementOverlapCount();
                 }
             }
-            collisionTimer.stop();
+            timerRegistry.stopTimer("Collision Check");
 
             // resolve
+            timerRegistry.startTimer("Collision Resolve");
             resolver->resolveContacts(data->getArray(), data->getCount(), deltaTime);
+            timerRegistry.stopTimer("Collision Resolve");
         }
         //Drawing
         BeginDrawing();
 
+        timerRegistry.startTimer("Draw Call");
         //3D mode draws objects in right handed vector space
         BeginMode3D(camera);
         ClearBackground(WHITE);
 
         planetManger.draw();
+        timerRegistry.stopTimer("Draw Call");
 
         EndMode3D();
+
+        timerRegistry.stopTimer("Total Frame");
 
         //Outside of 3D mode, we can draw 2D things directly to the screen in pixel coordinates
         DrawFPS(GetScreenWidth() - 128, 16);
@@ -197,61 +221,9 @@ int main() {
         std::string ballText = "Balls: " + std::to_string(BALL_COUNT);
         ImGui::Text(ballText.c_str());
 
-        std::string collisionText = "Collision Calculate: " + std::to_string(collisionTimer.getElapsedTime()) + "ms";
-        std::string insertionText = "Insertion Calculate: " + std::to_string(insertionTimer.getElapsedTime()) + "ms";
-        std::string gravity1Text = "Read Compute: " + std::to_string(readComputeTimer.getElapsedTime()) + "ms";
-        std::string gravity2Text = "Update SSBOs: " + std::to_string(updateGravitySSBOTimer.getElapsedTime()) + "ms";
-        std::string gravity3Text = "Distpatch: " + std::to_string(dispatchTimer.getElapsedTime()) + "ms";
-        ImGui::Text(collisionText.c_str());
-        ImGui::Text(insertionText.c_str());
-        ImGui::Text(gravity1Text.c_str());
-        ImGui::Text(gravity2Text.c_str());
-        ImGui::Text(gravity3Text.c_str());
-
-        // debug options I added to see if collisions were working correctly
-        ImGui::Checkbox("Debug: ", &_appSettings.debugOn);
-        ImGui::SliderFloat("Debug Timestep", &_appSettings.debugTimestep, 0.001f, 0.100f);
-        if(ImGui::DragInt("Collision Iterations", &_appSettings.collisionIterations, 1, 1, 50)) {
-            resolver->setCollisionIterations(_appSettings.collisionIterations);
-        }
-        if (ImGui::Button("Next Frame")) {
-            deltaTime = _appSettings.debugTimestep;
-            // update rigidbody
-            planetManger.integrateRigidbodies(deltaTime);
-            // update internals
-            planetManger.updateColliders();
-            data->setToStart();
-
-            // clear map and insert
-            insertionTimer.start();
-            hashing.clear();
-            for (cyclone::Collider& c : planetManger.getColliders())
-            {
-                hashing.insert(&c);
-            }
-            insertionTimer.stop();
-
-            // query collisions
-            collisionTimer.start();
-            std::vector<std::pair<cyclone::Collider*, cyclone::Collider*>> pairs;
-            hashing.queryPossiblePairs(pairs);
-            for (auto& p : pairs)
-            {
-                // check for overlap
-                bool hit = cyclone::CollisionTests::checkCollide(p.first, p.second, data);
-                if (hit)
-                {
-                    p.first->incrementOverlapCount();
-                    p.second->incrementOverlapCount();
-                }
-            }
-            collisionTimer.stop();
-
-            // resolve
-            resolver->resolveContacts(data->getArray(), data->getCount(), deltaTime);
-        
-        }
-
+        ImGui::End();
+        ImGui::Begin("Timers");
+        timerRegistry.ImGUI();
         ImGui::End();
         rlImGuiEnd();
 

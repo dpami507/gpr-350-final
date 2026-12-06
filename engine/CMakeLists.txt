@@ -4,7 +4,7 @@ add_library(engine STATIC
 "helpers.h" 
 "Debug.h" 
 "Debug.cpp" 
- "timer.h"  )
-target_include_directories(engine PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(engine PRIVATE cyclone raylib)
+ "timer.h"   "TimerRegistry.h" "timer.cpp")
+target_include_directories(engine PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${IMGUI_INC_DIR})
+target_link_libraries(engine PRIVATE cyclone imgui raylib)
 install (TARGETS engine DESTINATION lib)
