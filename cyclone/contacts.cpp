@@ -211,8 +211,9 @@ Vector3 Contact::calculateFrictionImpulse(Matrix3* inverseInertiaTensors) {
 	real planarImpulse = real_sqrt(impulseContact.y * impulseContact.y * impulseContact.z * impulseContact.z);
 	if (planarImpulse > impulseContact.x * mFriction) {
 		 // use dynamic friction
-		impulseContact.y /= planarImpulse;
-		impulseContact.z /= planarImpulse;
+		real inversePlanarImpulse = 1 / planarImpulse;
+		impulseContact.y *= inversePlanarImpulse;
+		impulseContact.z *= inversePlanarImpulse;
 
 		impulseContact.x = deltaVel.data[0] +
 			deltaVel.data[1] * mFriction * impulseContact.y +
