@@ -2,9 +2,8 @@
 
 layout (local_size_x = 1024, local_size_y = 1, local_size_z = 1) in;
 
-layout (std430, binding = 0) buffer ssbo0 {vec4 positions[];};
-layout (std430, binding = 1) buffer ssbo1 {float masses[];};
-layout (std430, binding = 2) buffer ssbo2 {vec4 forceAccumulators[];};
+layout (std430, binding = 0) buffer ssbo0 {vec4 posMass[];}; // x, y, z, mass
+layout (std430, binding = 1) buffer ssbo1 {vec4 forceAccumulators[];};
 
 layout(location = 0) uniform int totalPlanetCount;
 
@@ -18,24 +17,24 @@ void main()
 	// gaurd to stop testing planets that dont exist
 	if(index >= totalPlanetCount) return;
 
-	vec3 pos = positions[index].xyz;
-	float mass = masses[index];
+	vec3 pos = posMass[index].xyz;
+	float mass = posMass[index].w;
 	vec3 finalForce = {0,0,0};
 
 	for (uint i = 0; i < totalPlanetCount; i++)
 	{
 		if(i == index) continue;
 		// the math to do
-		vec3 diff = pos.xyz - positions[i].xyz;
-		float dist = length(diff);
-		// break early if on top of each other
-		if(dist <= 0) continue;
+		vec3 diff = pos.xyz - posMass[i].xyz;
 
-		vec3 dir = normalize(diff);
+		float distSquared = dot(diff, diff);
+		if(distSquared < 0.0001)
+			distSquared = 0.0001;
+		float inv = inversesqrt(distSquared);
 
-		float newMag = mass * (GRAVCONST * masses[i]) / (dist * dist);
+		float newMag = GRAVCONST * (mass * posMass[i].w) * inv * inv * inv;
 
-		finalForce += -dir * newMag;
+		finalForce += -diff * newMag;
 	}
 
 	// set final force
