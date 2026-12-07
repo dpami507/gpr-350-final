@@ -42,6 +42,9 @@ const int ROOM_SIZE = 10;
 const int MAX_COLLISIONS = 500000;
 const int CELL_SIZE = 4;
 
+const float G = 2.67 * pow(10, -32);
+void createSolarSystem(PlanetManager& planetManager);
+
 void initCamera(Camera& camera)
 {
     camera.position = { 0.0f, 10.0f, 15.0f };   // Camera position
@@ -72,32 +75,30 @@ int main() {
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE);
     InitWindow(1280, 720, "octing some trees");
 
-    PlanetManager planetManger;
-    planetManger.init(BALL_COUNT);
+    PlanetManager planetManager;
+    planetManager.init(BALL_COUNT);
 
-    planetManger.loadTexture("vision", "assets/vision.png");
-    planetManger.loadTexture("biden", "assets/joebiden.jpeg");
+    planetManager.loadTexture("vision", "assets/vision.png");
 
-    planetManger.loadGravityCompute("assets/gravityCompute.glsl");
+    // texutres: https://www.solarsystemscope.com/textures/
+    planetManager.loadTexture("mercury", "assets/body-textures/mercury.jpg");
+    planetManager.loadTexture("venus", "assets/body-textures/venus.jpg");
+    planetManager.loadTexture("earth", "assets/body-textures/earth.jpg");
+    planetManager.loadTexture("mars", "assets/body-textures/mars.jpg");
+    planetManager.loadTexture("jupiter", "assets/body-textures/jupiter.jpg");
+    planetManager.loadTexture("saturn", "assets/body-textures/saturn.jpg");
+    planetManager.loadTexture("uranus", "assets/body-textures/uranus.jpg");
+    planetManager.loadTexture("neptune", "assets/body-textures/neptune.jpg");
+    planetManager.loadTexture("sun", "assets/body-textures/sun.jpg");
+    planetManager.loadTexture("moon", "assets/body-textures/moon.jpg");
+
+    planetManager.loadGravityCompute("assets/gravityCompute.glsl");
 
     // Optimization
     cyclone::SpacialHashing hashing(CELL_SIZE);
 
-    // asteriods
-    for (int i = 0; i < BALL_COUNT - 1; i++)
-    {
-        float dist = RandomGenerator::getRandomFloat(125, 175);
-        float height = RandomGenerator::getRandomFloat(-20, 20);
-        float angle = RandomGenerator::getRandomFloat(0, 6.28);
-
-        cyclone::Vector3 pos(cos(angle) * dist, height, sin(angle) * dist);
-        cyclone::Vector3 vel = (-pos.unit() % cyclone::Vector3::UP) * 20;
-        cyclone::real mass = pow(10, 4);
-
-        planetManger.registerPlanet(pos, vel, mass, 1, "biden");
-    }
-    // sun
-    planetManger.registerPlanet(cyclone::Vector3(), cyclone::Vector3::UP, pow(10, 9), 3, "vision");
+    // create systems
+    createSolarSystem(planetManager);
 
     rlImGuiSetup(true);
 
@@ -109,6 +110,8 @@ int main() {
     data->setCoeffRestitution(_appSettings.cor); // this could cause problems but probably works fine
     data->setFriction(_appSettings.friction);
     data->init(MAX_COLLISIONS);
+
+    planetManager.initGravityBuffers();
 
     Debug::success() << "Application Started";
 
@@ -128,8 +131,6 @@ int main() {
 
     timerRegistry.createTimer("Draw Call");
 
-    planetManger.initGravityBuffers();
-
     while (!WindowShouldClose()) {
 
         timerRegistry.startTimer("Total Frame");
@@ -141,32 +142,33 @@ int main() {
         // if debug is on, we only update a frame when a button is pressed.
         if (!_appSettings.debugOn) {
 
+            data->setToStart();
+
             timerRegistry.startTimer("Update Planets");
             // update rigidbody & internals
-            planetManger.integrateRigidbodies(deltaTime);
-            planetManger.updateColliders();
+            planetManager.integrateRigidbodies(deltaTime, 1000000);
+            planetManager.updateColliders();
             timerRegistry.stopTimer("Update Planets");
-
-            data->setToStart();
 
             // update computeSSBO
             timerRegistry.startTimer("Update Gravity SSBO");
-            planetManger.updateGravitySSBO();
+            planetManager.updateGravitySSBO();
             timerRegistry.stopTimer("Update Gravity SSBO");
+
+            // disptach
+            timerRegistry.startTimer("Dispatch");
+            planetManager.dispatchGravityCompute();
+            timerRegistry.stopTimer("Dispatch");
 
             // do planetary gravity
             timerRegistry.startTimer("Read Compute");
-            planetManger.readComputeResults();
+            planetManager.readComputeResults();
             timerRegistry.stopTimer("Read Compute");
-
-            timerRegistry.startTimer("Dispatch");
-            planetManger.dispatchGravityCompute();
-            timerRegistry.stopTimer("Dispatch");
 
             // clear map and insert
             timerRegistry.startTimer("Insertion");
             hashing.clear();
-            for (cyclone::Collider& c : planetManger.getColliders())
+            for (cyclone::Collider& c : planetManager.getColliders())
                 hashing.insert(&c);
             timerRegistry.stopTimer("Insertion");
 
@@ -200,9 +202,9 @@ int main() {
         timerRegistry.startTimer("Draw Call");
         //3D mode draws objects in right handed vector space
         BeginMode3D(camera);
-        ClearBackground(WHITE);
+        ClearBackground(BLACK);
 
-        planetManger.draw();
+        planetManager.draw();
         timerRegistry.stopTimer("Draw Call");
 
         EndMode3D();
@@ -216,7 +218,7 @@ int main() {
         rlImGuiBegin();
         ImGui::Begin("SETTINGS");
 
-        std::string ballText = "Balls: " + std::to_string(BALL_COUNT);
+        std::string ballText = "Balls: " + std::to_string(planetManager.getRegisteredPlanetCount());
         ImGui::Text(ballText.c_str());
 
         ImGui::End();
@@ -235,4 +237,44 @@ int main() {
     Debug::warn() << "Application Closing";
 
     Debug::removeInstance();
+}
+
+void createSolarSystem(PlanetManager& planetManager)
+{
+    // data from: 
+// https://physics.bu.edu/~duffy/EssentialPhysics/chapter08/solar_system_data.pdf
+// https://science.nasa.gov/resource/solar-system-sizes/
+// 
+
+// sun
+    planetManager.registerPlanet(cyclone::Vector3(0.00, 0, 0), cyclone::Vector3(0, 0, 0), 2e19, 0.5, "sun");
+    // mercury
+    planetManager.registerPlanet(cyclone::Vector3(0.58, 0, 0), cyclone::Vector3(0, 0, PlanetManager::getOrbitalSpeed(G, 2e19, 0.58)), 3.30e12, 0.15, "mercury");
+    // venus
+    planetManager.registerPlanet(cyclone::Vector3(1.08, 0, 0), cyclone::Vector3(0, 0, PlanetManager::getOrbitalSpeed(G, 2e19, 1.08)), 4.87e13, 0.25, "venus");
+    // earth
+    planetManager.registerPlanet(cyclone::Vector3(1.50, 0, 0), cyclone::Vector3(0, 0, PlanetManager::getOrbitalSpeed(G, 2e19, 1.50)), 5.97e13, 0.25, "earth");
+    // mars
+    planetManager.registerPlanet(cyclone::Vector3(2.28, 0, 0), cyclone::Vector3(0, 0, PlanetManager::getOrbitalSpeed(G, 2e19, 2.28)), 6.40e12, 0.2, "mars");
+    // jupiter
+    planetManager.registerPlanet(cyclone::Vector3(7.79, 0, 0), cyclone::Vector3(0, 0, PlanetManager::getOrbitalSpeed(G, 2e19, 7.79)), 1.90e16, 0.75, "jupiter");
+    // saturn
+    planetManager.registerPlanet(cyclone::Vector3(14.3, 0, 0), cyclone::Vector3(0, 0, PlanetManager::getOrbitalSpeed(G, 2e19, 14.3)), 5.68e15, 0.5, "saturn");
+    // uranus
+    planetManager.registerPlanet(cyclone::Vector3(28.8, 0, 0), cyclone::Vector3(0, 0, PlanetManager::getOrbitalSpeed(G, 2e19, 28.8)), 8.68e14, 0.5, "uranus");
+    // netpune
+    planetManager.registerPlanet(cyclone::Vector3(45.0, 0, 0), cyclone::Vector3(0, 0, PlanetManager::getOrbitalSpeed(G, 2e19, 45.0)), 1.02e15, 0.5, "neptune");
+    // asteriods
+    for (int i = 0; i < 100; i++)
+    {
+        float dist = RandomGenerator::getRandomFloat(3.29, 4.79);
+        float height = RandomGenerator::getRandomFloat(-1, 1);
+        float angle = RandomGenerator::getRandomFloat(0, 6.28);
+
+        cyclone::Vector3 pos(cos(angle) * dist, height, sin(angle) * dist);
+        cyclone::Vector3 vel = (-pos.unit() % cyclone::Vector3::UP).unit() * PlanetManager::getOrbitalSpeed(G, 2e19, pos.magnitude());
+        cyclone::real mass = RandomGenerator::getRandomFloat(1.0e12, 1.5e12);
+
+        planetManager.registerPlanet(pos, vel, mass, 0.1, "moon");
+    }
 }

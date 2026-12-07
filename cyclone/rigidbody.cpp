@@ -17,7 +17,7 @@ Vector3 Rigidbody::orientationToAngleAxis()
     return vec;
 }
 
-void Rigidbody::integrate(real dt)
+void Rigidbody::integrate(real dt, real timeScale)
 {
 	mLastFrameAcceleration = mAcceleration;
 	mLastFrameAcceleration.addScaledVector(mForceAccum, mInverseMass); // if this isn't enough, may need to rewrite this function to match the book's integrate
@@ -26,14 +26,14 @@ void Rigidbody::integrate(real dt)
 	{
 		Vector3 accel = mAcceleration;
 		accel += mForceAccum * mInverseMass;
-		mVelocity += accel * dt;
+		mVelocity += accel * dt * timeScale;
 		mVelocity *= pow(mLinearDamping, dt);
-		mPosition += mVelocity * dt;
+		mPosition += mVelocity * dt * timeScale;
 
 		Vector3 angularAccel = mInverseInertiaTensorWorld.transform(mTorqueAccum);
-		mAngularVelocity += angularAccel * dt;
+		mAngularVelocity += angularAccel * dt * timeScale;
 		mAngularVelocity *= pow(mAngularDamping, dt);
-		mOrientation.addScaledVector(mAngularVelocity, dt);
+		mOrientation.addScaledVector(mAngularVelocity, dt * timeScale);
 
 		calculateDerivedData();
 	}

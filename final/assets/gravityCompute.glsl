@@ -7,7 +7,7 @@ layout (std430, binding = 1) buffer ssbo1 {vec4 forceAccumulators[];};
 
 layout(location = 0) uniform int totalPlanetCount;
 
-const float GRAVCONST = 6.67 * pow(10, -5);
+const float GRAVCONST = 2.67 * pow(10, -32);
 
 void main()
 {

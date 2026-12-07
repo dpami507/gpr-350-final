@@ -9,7 +9,7 @@ namespace cyclone
 		Rigidbody(Vector3 pos = Vector3(), Vector3 vel = Vector3(), Vector3 accel = Vector3(), real mass = 1.f, real linearDaming = 0.995f, real angularDamping = 0.995f);
 		~Rigidbody() = default;
 
-		void integrate(real dt);
+		void integrate(real dt, real timeScale = 1);
 		void addForce(const Vector3& force);
 		void addTorque(const Vector3& torque);
 		void addForceAtPoint(const Vector3& force, const Vector3& point);
@@ -62,6 +62,8 @@ namespace cyclone
 		real mAngularDamping = 0.995;
 		Matrix3 mInverseInertiaTensorWorld = Matrix3(1, 0, 0, 0, 1, 0, 0, 0, 1);
 		Matrix4 mTransformMatrix = Matrix4();
+
+		real mTimeScale = 1;
 
 		void clearAccumulators();
 		void calculateInertiaTensor();
