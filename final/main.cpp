@@ -15,6 +15,7 @@
 #include "engine/TimerRegistry.h"
 
 #include "engine/PlanetManager.h"
+#include "engine/RandomGen.h"
 
 #include <random>
 #include <chrono>
@@ -79,20 +80,17 @@ int main() {
 
     planetManger.loadGravityCompute("assets/gravityCompute.glsl");
 
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_real_distribution<float> rot(0, 6.28);
-    std::uniform_real_distribution<float> dist(125, 175);
-    std::uniform_real_distribution<float> height(-20, 20);
-
     // Optimization
     cyclone::SpacialHashing hashing(CELL_SIZE);
 
     // asteriods
     for (int i = 0; i < BALL_COUNT - 1; i++)
     {
-        float angle = rot(gen);
-        cyclone::Vector3 pos(cos(angle) * dist(gen), height(gen), sin(angle) * dist(gen));
+        float dist = RandomGenerator::getRandomFloat(125, 175);
+        float height = RandomGenerator::getRandomFloat(-20, 20);
+        float angle = RandomGenerator::getRandomFloat(0, 6.28);
+
+        cyclone::Vector3 pos(cos(angle) * dist, height, sin(angle) * dist);
         cyclone::Vector3 vel = (-pos.unit() % cyclone::Vector3::UP) * 20;
         cyclone::real mass = pow(10, 4);
 
