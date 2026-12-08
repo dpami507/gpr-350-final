@@ -7,7 +7,7 @@ namespace cyclone
 {
 
 	//reduced by a factor of 10^6
-	const static real GRAVCONST = 6.67 * pow(10, -5);
+	const static real GRAVCONST = 2.67 * pow(10, -32);
 
 	class GravityBody
 	{

@@ -40,10 +40,11 @@ struct AppSettings {
 const int BALL_COUNT = 8192; //1024, 2048, 4096, 8192, 16384, 32768;
 const int ROOM_SIZE = 10;
 const int MAX_COLLISIONS = 500000;
-const int CELL_SIZE = 4;
+const int CELL_SIZE = 2;
 
 const float G = 2.67 * pow(10, -32);
 void createSolarSystem(PlanetManager& planetManager);
+void createStressTest(PlanetManager& planetManager);
 
 void initCamera(Camera& camera)
 {
@@ -99,6 +100,7 @@ int main() {
 
     // create systems
     createSolarSystem(planetManager);
+    //createStressTest(planetManager);
 
     rlImGuiSetup(true);
 
@@ -242,11 +244,11 @@ int main() {
 void createSolarSystem(PlanetManager& planetManager)
 {
     // data from: 
-// https://physics.bu.edu/~duffy/EssentialPhysics/chapter08/solar_system_data.pdf
-// https://science.nasa.gov/resource/solar-system-sizes/
-// 
+    // https://physics.bu.edu/~duffy/EssentialPhysics/chapter08/solar_system_data.pdf
+    // https://science.nasa.gov/resource/solar-system-sizes/
+    // 
 
-// sun
+    // sun
     planetManager.registerPlanet(cyclone::Vector3(0.00, 0, 0), cyclone::Vector3(0, 0, 0), 2e19, 0.5, "sun");
     // mercury
     planetManager.registerPlanet(cyclone::Vector3(0.58, 0, 0), cyclone::Vector3(0, 0, PlanetManager::getOrbitalSpeed(G, 2e19, 0.58)), 3.30e12, 0.15, "mercury");
@@ -266,6 +268,24 @@ void createSolarSystem(PlanetManager& planetManager)
     planetManager.registerPlanet(cyclone::Vector3(45.0, 0, 0), cyclone::Vector3(0, 0, PlanetManager::getOrbitalSpeed(G, 2e19, 45.0)), 1.02e15, 0.5, "neptune");
     // asteriods
     for (int i = 0; i < 100; i++)
+    {
+        float dist = RandomGenerator::getRandomFloat(3.29, 4.79);
+        float height = RandomGenerator::getRandomFloat(-1, 1);
+        float angle = RandomGenerator::getRandomFloat(0, 6.28);
+
+        cyclone::Vector3 pos(cos(angle) * dist, height, sin(angle) * dist);
+        cyclone::Vector3 vel = (-pos.unit() % cyclone::Vector3::UP).unit() * PlanetManager::getOrbitalSpeed(G, 2e19, pos.magnitude());
+        cyclone::real mass = RandomGenerator::getRandomFloat(1.0e12, 1.5e12);
+
+        planetManager.registerPlanet(pos, vel, mass, 0.1, "moon");
+    }
+}
+void createStressTest(PlanetManager& planetManager)
+{
+    // sun
+    planetManager.registerPlanet(cyclone::Vector3(0, 0, 0), cyclone::Vector3(0, 0, 0), 2e19, 0.5, "sun");
+    // asteriods
+    for (int i = 0; i < 4096; i++)
     {
         float dist = RandomGenerator::getRandomFloat(3.29, 4.79);
         float height = RandomGenerator::getRandomFloat(-1, 1);
