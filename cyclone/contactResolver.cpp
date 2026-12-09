@@ -2,8 +2,7 @@
 
 using namespace cyclone;
 
-//real ContactResolver::coefOfRestitution = 0.5;
-
+// This was added by tetra to allow for calculation of internal contact data before running through iterations. Neccessary for accurate calculations
 void ContactResolver::prepareContacts(Contact* contactArray, unsigned numContacts, real deltaTime) {
 	// generate contact velocities and axis information for later calculations in code,.
 	Contact* lastContact = contactArray + numContacts;
@@ -13,7 +12,7 @@ void ContactResolver::prepareContacts(Contact* contactArray, unsigned numContact
 	}
 }
 
-
+// added a prepare contacts step
 void ContactResolver::resolveContacts(cyclone::Contact* contactArray, unsigned int numContacts, cyclone::real dt)
 {
 	if (numContacts == 0) return;
@@ -23,6 +22,7 @@ void ContactResolver::resolveContacts(cyclone::Contact* contactArray, unsigned i
 	adjustVelocities(contactArray, numContacts, dt);
 }
 
+// changed the adjust positions and adjust velocities to use the iteration method to resolve the worst collisions rather than trying to resolve everything
 void ContactResolver::adjustPositions(cyclone::Contact* contactArray, unsigned int numContacts, cyclone::real dt) {
 	unsigned i;
 	unsigned index;
@@ -74,6 +74,7 @@ void ContactResolver::adjustPositions(cyclone::Contact* contactArray, unsigned i
 	}
 }
 
+// old adjust positions for refrence
 //void ContactResolver::adjustPositions(cyclone::Contact* contactArray, unsigned int numContacts, cyclone::real dt)
 //{
 //	for (int i = 0; i < numContacts; i++)
@@ -108,6 +109,7 @@ void ContactResolver::adjustPositions(cyclone::Contact* contactArray, unsigned i
 //	}
 //}
 
+// same types of changes as adjust positions.
 void ContactResolver::adjustVelocities(cyclone::Contact* contactArray, unsigned int numContacts, cyclone::real dt) {
 	Vector3 velocityChange[2];
 	Vector3 rotationChange[2];
@@ -157,6 +159,7 @@ void ContactResolver::adjustVelocities(cyclone::Contact* contactArray, unsigned 
 	}
 }
 
+// initial attempt at angular collisions here 
 // Angular Calculation upgrade derived from here: https://physics.stackexchange.com/questions/783524/angular-motion-in-collisions
 //void ContactResolver::adjustVelocities(cyclone::Contact* contactArray, unsigned int numContacts, cyclone::real dt)
 //{

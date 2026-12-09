@@ -1,6 +1,8 @@
 #include "contacts.h"
 #include <cassert>
 
+// all contact code here was rewritten or added to allow for the new collision system 
+
 using namespace cyclone;
 
 // contact stuff:
@@ -13,7 +15,7 @@ void Contact::swapBodies() {
 	mBodies[1] = temp;
 }
 
-//  calculates the internals 
+//  calculates the internals of the new contact
 void Contact::calculateInternals(real deltaTime) {
 	// swap the rigidbodies so there will always be something in the first slot if there is one body
 	if (!mBodies[0]) swapBodies();
@@ -38,7 +40,7 @@ void Contact::calculateInternals(real deltaTime) {
 	calculateDesiredDeltaVelocity(deltaTime);
 }
 
-// finds and sets the internal value for the desired delta velocities
+// finds and sets the internal value for the desired delta velocities for resolution calculations
 void Contact::calculateDesiredDeltaVelocity(real deltaTime) {
 	const static real velocityLimit = (real)0.25f;
 
@@ -58,8 +60,10 @@ void Contact::calculateDesiredDeltaVelocity(real deltaTime) {
 }
 
 Vector3 Contact::calculateLocalVelocity(unsigned bodyIndex, real deltaTime) {
+	// get this body
 	Rigidbody* thisBody = mBodies[bodyIndex];
 
+	// get the current angular and linear velocities together
 	Vector3 vel = thisBody->getAngularVelocity() % relativeContactPositions[bodyIndex];
 	vel += thisBody->getLinearVelocity();
 
@@ -120,6 +124,7 @@ void Contact::calculateContactBasis() {
 	contactToWorld.setComponents(mNormal, contactTangent[0], contactTangent[1]);
 }
 
+// calculates any collision that does not have any friction
 Vector3 Contact::calculateFrictionlessImpulse(Matrix3* inverseInertiaTensors) {
 	Vector3 impulseContact; // this will be the final impulse returned
 
@@ -155,9 +160,10 @@ Vector3 Contact::calculateFrictionlessImpulse(Matrix3* inverseInertiaTensors) {
 	return impulseContact;
 }
 
+// calculates any collision with friction 
 Vector3 Contact::calculateFrictionImpulse(Matrix3* inverseInertiaTensors) {
 	Vector3 impulseContact;
-	real inverseMass = mBodies[0]->getInverseMass();
+	real inverseMass = mBodies[0]->getInverseMass(); // mass is more relevant here rather than the frictionless calculation, so save it as a local variable
 
 	// the equivalent of a cross product in matricies is multiplication by a skew symmetric matrix, so we build the matrix
 	// for converting between linear and angular quantities
@@ -225,6 +231,7 @@ Vector3 Contact::calculateFrictionImpulse(Matrix3* inverseInertiaTensors) {
 	return impulseContact;
 }
 
+// applies the given change in linear and angular velocity to each rigidbody
 void Contact::applyVelocityChange(Vector3 velChange[2], Vector3 rotChange[2]) {
 	// get the world coords inverse mass and world coords inverse inertia tensor
 	Matrix3 inverseInertiaTensor[2];
@@ -265,6 +272,7 @@ void Contact::applyVelocityChange(Vector3 velChange[2], Vector3 rotChange[2]) {
 	}
 }
 
+// applies the given change in linear and angular positions to each rigidbody
 void Contact::applyPositionChange(Vector3 linearChange[2], Vector3 angularChange[2], real penetration) {
 	const real angularLimit = (real)0.2f;
 	real angularMove[2];
@@ -362,6 +370,7 @@ void Contact::applyPositionChange(Vector3 linearChange[2], Vector3 angularChange
 
 
 // Functions for each type of collision
+// for the contacts, we only will have the two types since we will not use boxes in our demo
 std::map<std::pair<cyclone::ColliderType, cyclone::ColliderType>, std::function<bool(Collider*, Collider*, CollisionData*)>> CollisionTests::mMap =
 {
 	{	std::make_pair(ColliderType::Sphere, ColliderType::Sphere), [](Collider* a, Collider* b, CollisionData* data) { return SphereSphereCollide(*static_cast<SphereCollider*>(a), *static_cast<SphereCollider*>(b), data); }},
@@ -417,6 +426,7 @@ int CollisionTests::SphereSphereCollide(const SphereCollider& a, const SphereCol
 	contact->mPenetration = penetration;
 	contact->mBodies[0] = a.getRigidbody();
 	contact->mBodies[1] = b.getRigidbody();
+	// also takes in the new variables 
 	contact->mCoeffRest = data->getCoeffRestitution();
 	contact->mFriction = data->getFriction();
 
@@ -442,7 +452,9 @@ int CollisionTests::SpherePlaneCollide(const SphereCollider& a, const PlaneColli
 	contact->mPenetration = penetration;
 	contact->mBodies[0] = a.getRigidbody();
 	contact->mBodies[1] = b.getRigidbody();
+	// also takes in the new variables 
 	contact->mCoeffRest = data->getCoeffRestitution();
+	contact->mFriction = data->getFriction();
 
 	data->incrementToNext();
 	return 1;
@@ -461,7 +473,7 @@ void CollisionData::init(unsigned int maxContacts)
 void CollisionData::cleanup()
 {
 	if (!isInit) return;
-	//free(mContactArray); // this is causing crashes
+	//free(mContactArray); // this is causing crashes, so tetra changed to delete
 	delete[] mContactArray;
 	mContactArray = nullptr;
 	mContactCount = 0;

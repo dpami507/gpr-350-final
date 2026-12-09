@@ -1,5 +1,6 @@
 #pragma once
 #include "core.h"
+// Tetra edited this document beyond the in-class base to allow for angular collisions
 
 namespace cyclone
 {
@@ -34,7 +35,8 @@ namespace cyclone
 		inline real getInverseMass() const { return mInverseMass; };
 		inline Quaternion getOrientation() const { return mOrientation; };
 		inline Vector3 getLinearVelocity() const { return mVelocity; };
-		// added for angular calculations
+
+		// added for angular calculations by tetra
 		inline Vector3 getLastFrameAcceleration() const { return mLastFrameAcceleration; }
 		inline Vector3 getAngularVelocity() const { return mAngularVelocity; };
 		inline Matrix3 getWorldInvInerTensor() const { return mInverseInertiaTensorWorld; };
@@ -52,7 +54,7 @@ namespace cyclone
 		real mLinearDamping = 0.995;
 		real mInverseMass = 1;
 		Vector3 mForceAccum = Vector3();
-		// keep the last frame's acceleration for new calculations
+		// keep the last frame's acceleration for new calculations 
 		Vector3 mLastFrameAcceleration;
 
 		Quaternion mOrientation = Quaternion();

@@ -12,7 +12,7 @@ namespace cyclone
 	class CollisionData;
 	class CollisionTests;
 
-
+	// this contact struct has now beenmade into a class and entirely rewritten by Tetra to align with the cyclone implementation to allow for angular collisions
 	class Contact
 	{
 		friend class ContactResolver;
@@ -21,9 +21,9 @@ namespace cyclone
 		Vector3 mPoint = { 0,0,0 };
 		Vector3 mNormal = { 0,0,0 };
 		real mPenetration = 0;
-		// needed here for math
+		// coeff needed here for angular math
 		real mCoeffRest;
-		real mFriction; // SET THIS SOMEWHERE
+		real mFriction; // friction stored for friction impulse calculations
 
 	protected:
 		// swap the two rigidbodies when it is called.
@@ -65,11 +65,13 @@ namespace cyclone
 		void init(unsigned int maxContacts);
 		void cleanup();
 		inline void setToStart() { mContactCount = 0; };
+		// added to set the variables inside the contacts, each just set the variable here so the next frame's contacts will use them
 		inline void setCoeffRestitution(real newCoeff) { mCoeffRestitution = newCoeff; };
 		inline void setFriction(real newFric) { mFriction = newFric; };
 
 		inline real getCoeffRestitution() const { return mCoeffRestitution; };
 		inline real getFriction() const { return mFriction; };
+
 		inline unsigned int getCount() const { return mContactCount; };
 		inline Contact* getArray() const { return mContactArray; };
 		inline Contact* getNextContact() const { return mContactArray + mContactCount; };
@@ -79,7 +81,7 @@ namespace cyclone
 		int mContactCount;		//Amount of contacts found so far
 		int mMaxContacts;		//Amount of contacts remaining
 		bool isInit = false;
-		// for giving the contacts the coeff of restitution and friction
+		// for giving the contacts the coeff of restitution and friction to the contacts
 		real mCoeffRestitution;
 		real mFriction;
 	};
