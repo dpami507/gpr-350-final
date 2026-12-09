@@ -99,8 +99,8 @@ int main() {
     cyclone::SpacialHashing hashing(CELL_SIZE);
 
     // create systems
-    createSolarSystem(planetManager);
-    //createStressTest(planetManager);
+    //createSolarSystem(planetManager);
+    createStressTest(planetManager);
 
     rlImGuiSetup(true);
 

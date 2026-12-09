@@ -1,4 +1,6 @@
 #pragma once
+#include <cstdint>
+
 #include "rigidbody.h"
 #include "core.h"
 #include <map>
