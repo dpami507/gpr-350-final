@@ -4,6 +4,8 @@
 #include "core.h"
 #include "collider.h"
 
+// Created by David Amidon to allow for spacial partitioning that can expand for far away colliders.
+
 namespace cyclone
 {
 	struct Vector3IntHash {

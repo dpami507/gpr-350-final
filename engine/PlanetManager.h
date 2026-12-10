@@ -6,6 +6,9 @@
 
 #include <ew/conversions.h>
 
+// Created by David Amidon to register textures, colliders, rigidbodies, and gravity bodies in continuous memory
+// for cache friendly iteration. This is also where compute shaders are loaded, dispatched, and read from for gravity calculations
+
 class PlanetManager
 {
 public:

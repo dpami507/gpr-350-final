@@ -1,5 +1,9 @@
 #version 430
 
+// Compute shader made by David Amidon to take gravity code written by Jace and
+// run it on the GPU in parallel to run faster, rather than n^2 on the CPU for
+// thousands of objects 
+
 layout (local_size_x = 1024, local_size_y = 1, local_size_z = 1) in;
 
 layout (std430, binding = 0) buffer ssbo0 {vec4 posMass[];}; // x, y, z, mass
