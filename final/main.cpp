@@ -23,8 +23,8 @@
 using namespace engine;
 
 struct AppSettings {
-    cyclone::real cor = 0.5;
-    cyclone::real friction = 0.5f;
+    cyclone::real cor = 0.65;
+    cyclone::real friction = 0.8f;
 
     bool useOctree = true;
     bool optimize = true;
@@ -45,13 +45,14 @@ const int CELL_SIZE = 2;
 const float G = 2.67 * pow(10, -32);
 void createSolarSystem(PlanetManager& planetManager);
 void createStressTest(PlanetManager& planetManager);
+void asteroidAngularTest(PlanetManager& planetManager);
 
 void initCamera(Camera& camera)
 {
-    camera.position = { 0.0f, 10.0f, 15.0f };   // Camera position
-    camera.target = { 0.0f, 0.0f, 0.0f };       // Camera looking at point
+    camera.position = { 0.0f, 3.0f, 9.0f };   // Camera position
+    camera.target = { -1.0f, 0.0f, 0.0f };       // Camera looking at point
     camera.up = { 0.0f, 1.0f, 0.0f };           // Camera up vecto
-    camera.fovy = 45.0f;                        // Camera vertical field-of-view in degrees
+    camera.fovy = 50.0f;                        // Camera vertical field-of-view in degrees
     camera.projection = CAMERA_PERSPECTIVE;     // Camera projection type - perspective vs orthographic
 }
 void handleInput(Camera& camera, cyclone::real dt)
@@ -99,8 +100,9 @@ int main() {
     cyclone::SpacialHashing hashing(CELL_SIZE);
 
     // create systems
-    createSolarSystem(planetManager);
+    //createSolarSystem(planetManager);
     //createStressTest(planetManager);
+    asteroidAngularTest(planetManager);
 
     rlImGuiSetup(true);
 
@@ -148,23 +150,36 @@ int main() {
 
             timerRegistry.startTimer("Update Planets");
             // update rigidbody & internals
-            planetManager.integrateRigidbodies(deltaTime, 1000000);
+            planetManager.integrateRigidbodies(deltaTime, 1.0f);
             planetManager.updateColliders();
             timerRegistry.stopTimer("Update Planets");
+            int index = 0;
+
+            for (const auto& collider : planetManager.getColliders())
+            {
+                cyclone::Vector3 position = collider.getRigidbody()->getAngularVelocity();
+
+                std::cout
+                    << "Sphere " << index++
+                    << " Position: "
+                    << position.x << ", "
+                    << position.y << ", "
+                    << position.z << '\n';
+            }
 
             // update computeSSBO
             timerRegistry.startTimer("Update Gravity SSBO");
-            planetManager.updateGravitySSBO();
+            //planetManager.updateGravitySSBO();
             timerRegistry.stopTimer("Update Gravity SSBO");
 
             // disptach
             timerRegistry.startTimer("Dispatch");
-            planetManager.dispatchGravityCompute();
+            //planetManager.dispatchGravityCompute();
             timerRegistry.stopTimer("Dispatch");
 
             // do planetary gravity
             timerRegistry.startTimer("Read Compute");
-            planetManager.readComputeResults();
+            //planetManager.readComputeResults();
             timerRegistry.stopTimer("Read Compute");
 
             // clear map and insert
@@ -195,7 +210,7 @@ int main() {
 
             // resolve
             timerRegistry.startTimer("Collision Resolve");
-            resolver->resolveContacts(data->getArray(), data->getCount(), deltaTime);
+             resolver->resolveContacts(data->getArray(), data->getCount(), deltaTime);
             timerRegistry.stopTimer("Collision Resolve");
         }
         //Drawing
@@ -298,3 +313,35 @@ void createStressTest(PlanetManager& planetManager)
         planetManager.registerPlanet(pos, vel, mass, 0.1, "moon");
     }
 }
+
+// creates 2 asteroids to be dragged towards each other and roll off of each other in the resulting collision
+void asteroidAngularTest(PlanetManager& planetManager) {
+    // variables to mess with fot the collisions
+    cyclone::real sphereRadius = 0.5f;
+    cyclone::real mass = 1.0f;
+    cyclone::real speedOfCollision = 6.f;
+    cyclone::real startingX = -6.f;
+
+    // first asteriod moving towards the other
+    planetManager.registerPlanet(
+        cyclone::Vector3(startingX, 0.0f, 0.f),
+        cyclone::Vector3(speedOfCollision, 0.0f, 0.0f),
+        mass,
+        sphereRadius,
+        "earth"
+    );
+
+    // give it an initial spin for better results
+    planetManager.getColliders().back().getRigidbody()->setAngularVelocity(cyclone::Vector3(0.f, 0, speedOfCollision * 3.f));
+
+    // second asteriod 
+    planetManager.registerPlanet(
+        cyclone::Vector3(0.0f, 0.0f, 0.0f),
+        cyclone::Vector3(0.0f, 0.0f, 0.0f),
+        mass, // keep the mass the same to make sure they both spin an equal amount
+        sphereRadius,
+        "moon"
+    );
+
+}
+
