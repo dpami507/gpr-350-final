@@ -3,6 +3,18 @@
 #include "collider.h"
 #include "core.h"
 
+/*
+
+	JACE STEVENSON
+	I Wrote this entire file along with the cpp which also has this comment.
+
+	A large change I could have done but it is too late is that I could have made a gravity body manager rather than an object
+	based class I could have it hold other colliders and apply the gravity to everything under its control. It would most likely
+	not change the efficiency of the code much or at all and might even make main harder to read as you would have to go to this
+	file but just putting this thought here because it cross my mind.
+
+*/
+
 namespace cyclone
 {
 
