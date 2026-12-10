@@ -42,7 +42,7 @@ const int ROOM_SIZE = 10;
 const int MAX_COLLISIONS = 500000;
 const int CELL_SIZE = 4;
 
-const int DEMO_ID = 1; // to switch demos fast for the presentation
+const int DEMO_ID = 0; // to switch demos fast for the presentation
 
 const float G = 2.67 * pow(10, -32);
 void createSolarSystem(PlanetManager& planetManager);
