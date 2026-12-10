@@ -42,6 +42,8 @@ const int ROOM_SIZE = 10;
 const int MAX_COLLISIONS = 500000;
 const int CELL_SIZE = 2;
 
+const int DEMO_ID = 0; // to switch demos fast for the presentation
+
 const float G = 2.67 * pow(10, -32);
 void createSolarSystem(PlanetManager& planetManager);
 void createStressTest(PlanetManager& planetManager);
@@ -100,9 +102,19 @@ int main() {
     cyclone::SpacialHashing hashing(CELL_SIZE);
 
     // create systems
-    //createSolarSystem(planetManager);
-    //createStressTest(planetManager);
-    asteroidAngularTest(planetManager);
+    switch (DEMO_ID) {
+    case 0:
+        createSolarSystem(planetManager);
+        break;
+    case 1:
+        createStressTest(planetManager);
+        break;
+    case 2:
+        asteroidAngularTest(planetManager);
+        break;
+    default:
+        break;
+    }
 
     rlImGuiSetup(true);
 
@@ -150,36 +162,29 @@ int main() {
 
             timerRegistry.startTimer("Update Planets");
             // update rigidbody & internals
-            planetManager.integrateRigidbodies(deltaTime, 1.0f);
+            if (DEMO_ID == 2) 
+                planetManager.integrateRigidbodies(deltaTime, 1.0f);
+            else 
+                planetManager.integrateRigidbodies(deltaTime, 1000000);
             planetManager.updateColliders();
             timerRegistry.stopTimer("Update Planets");
-            int index = 0;
-
-            for (const auto& collider : planetManager.getColliders())
-            {
-                cyclone::Vector3 position = collider.getRigidbody()->getAngularVelocity();
-
-                std::cout
-                    << "Sphere " << index++
-                    << " Position: "
-                    << position.x << ", "
-                    << position.y << ", "
-                    << position.z << '\n';
-            }
 
             // update computeSSBO
             timerRegistry.startTimer("Update Gravity SSBO");
-            //planetManager.updateGravitySSBO();
+            if(DEMO_ID != 2)
+                planetManager.updateGravitySSBO();
             timerRegistry.stopTimer("Update Gravity SSBO");
 
             // disptach
             timerRegistry.startTimer("Dispatch");
-            //planetManager.dispatchGravityCompute();
+            if (DEMO_ID != 2)
+                planetManager.dispatchGravityCompute();
             timerRegistry.stopTimer("Dispatch");
 
             // do planetary gravity
             timerRegistry.startTimer("Read Compute");
-            //planetManager.readComputeResults();
+            if (DEMO_ID != 2)
+                planetManager.readComputeResults();
             timerRegistry.stopTimer("Read Compute");
 
             // clear map and insert
@@ -210,7 +215,7 @@ int main() {
 
             // resolve
             timerRegistry.startTimer("Collision Resolve");
-             resolver->resolveContacts(data->getArray(), data->getCount(), deltaTime);
+            resolver->resolveContacts(data->getArray(), data->getCount(), deltaTime);
             timerRegistry.stopTimer("Collision Resolve");
         }
         //Drawing
