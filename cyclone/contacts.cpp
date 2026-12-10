@@ -251,6 +251,7 @@ void Contact::applyVelocityChange(Vector3 velChange[2], Vector3 rotChange[2]) {
 	// split the impulse into linear and rotation parts
 	Vector3 impulsiveTorque = relativeContactPositions[0] % impulse;
 	rotChange[0] = inverseInertiaTensor[0].transform(impulsiveTorque);
+
 	velChange[0].clear();
 	velChange[0].addScaledVector(impulse, mBodies[0]->getInverseMass());
 

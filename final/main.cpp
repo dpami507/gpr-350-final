@@ -31,7 +31,7 @@ struct AppSettings {
 
     bool debugOn = false;
     float debugTimestep = 0.016f;
-    int collisionIterations = 20;
+    int collisionIterations = 40;
 
     cyclone::real mPlanetoidLinDamping = 1.0f;
     cyclone::real mPlanetoidAngDamping = 1.0f;
@@ -40,7 +40,13 @@ struct AppSettings {
 const int BALL_COUNT = 8192; //1024, 2048, 4096, 8192, 16384, 32768;
 const int ROOM_SIZE = 10;
 const int MAX_COLLISIONS = 500000;
+<<<<<<< Updated upstream
 const int CELL_SIZE = 2;
+=======
+const int CELL_SIZE = 4;
+
+const int DEMO_ID = 2; // to switch demos fast for the presentation
+>>>>>>> Stashed changes
 
 const float G = 2.67 * pow(10, -32);
 void createSolarSystem(PlanetManager& planetManager);
@@ -328,7 +334,7 @@ void asteroidAngularTest(PlanetManager& planetManager) {
         cyclone::Vector3(speedOfCollision, 0.0f, 0.0f),
         mass,
         sphereRadius,
-        "earth"
+        "moon"
     );
 
     // give it an initial spin for better results
@@ -340,8 +346,30 @@ void asteroidAngularTest(PlanetManager& planetManager) {
         cyclone::Vector3(0.0f, 0.0f, 0.0f),
         mass, // keep the mass the same to make sure they both spin an equal amount
         sphereRadius,
-        "moon"
+        "earth"
     );
 
+    // first asteriod moving towards the other
+    planetManager.registerPlanet(
+        cyclone::Vector3(-startingX, 0.0f, 0.f),
+        cyclone::Vector3(-speedOfCollision, 0.0f, 0.0f),
+        mass,
+        sphereRadius,
+        "sun"
+    );
+
+    // give it an initial spin for better results
+    planetManager.getColliders().back().getRigidbody()->setAngularVelocity(cyclone::Vector3(0.f, 0, -speedOfCollision * 3.f));
+    // first asteriod moving towards the other
+    planetManager.registerPlanet(
+        cyclone::Vector3(0.0f, -startingX, 0.f),
+        cyclone::Vector3(0.f, -speedOfCollision, 0.0f),
+        mass ,
+        sphereRadius,
+        "saturn"
+    );
+
+    // give it an initial spin for better results
+    planetManager.getColliders().back().getRigidbody()->setAngularVelocity(cyclone::Vector3(speedOfCollision * 3.f, 0, 0));
 }
 
