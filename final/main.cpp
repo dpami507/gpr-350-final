@@ -42,7 +42,7 @@ const int ROOM_SIZE = 10;
 const int MAX_COLLISIONS = 500000;
 const int CELL_SIZE = 4;
 
-const int DEMO_ID = 0; // to switch demos fast for the presentation
+const int DEMO_ID = 2; // to switch demos fast for the presentation
 
 const float G = 2.67 * pow(10, -32);
 void createSolarSystem(PlanetManager& planetManager);
@@ -334,7 +334,7 @@ void asteroidAngularTest(PlanetManager& planetManager) {
         cyclone::Vector3(speedOfCollision, 0.0f, 0.0f),
         mass,
         sphereRadius,
-        "earth"
+        "moon"
     );
 
     // give it an initial spin for better results
@@ -346,8 +346,30 @@ void asteroidAngularTest(PlanetManager& planetManager) {
         cyclone::Vector3(0.0f, 0.0f, 0.0f),
         mass, // keep the mass the same to make sure they both spin an equal amount
         sphereRadius,
-        "moon"
+        "earth"
     );
 
+    // first asteriod moving towards the other
+    planetManager.registerPlanet(
+        cyclone::Vector3(-startingX, 0.0f, 0.f),
+        cyclone::Vector3(-speedOfCollision, 0.0f, 0.0f),
+        mass,
+        sphereRadius,
+        "sun"
+    );
+
+    // give it an initial spin for better results
+    planetManager.getColliders().back().getRigidbody()->setAngularVelocity(cyclone::Vector3(0.f, 0, -speedOfCollision * 3.f));
+    // first asteriod moving towards the other
+    planetManager.registerPlanet(
+        cyclone::Vector3(0.0f, -startingX, 0.f),
+        cyclone::Vector3(0.f, -speedOfCollision, 0.0f),
+        mass,
+        sphereRadius,
+        "saturn"
+    );
+
+    // give it an initial spin for better results
+    planetManager.getColliders().back().getRigidbody()->setAngularVelocity(cyclone::Vector3(speedOfCollision * 3.f, 0, 0));
 }
 
