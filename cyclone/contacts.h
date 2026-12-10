@@ -75,6 +75,8 @@ namespace cyclone
 		inline unsigned int getCount() const { return mContactCount; };
 		inline Contact* getArray() const { return mContactArray; };
 		inline Contact* getNextContact() const { return mContactArray + mContactCount; };
+		// added by tetra to quickly check if there is remaining contacts
+		inline bool canCreateMoreContacts() const { return mContactCount < mMaxContacts; };
 		void incrementToNext();
 	private:
 		Contact* mContactArray;	//Start of contact array

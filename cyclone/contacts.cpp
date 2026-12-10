@@ -102,7 +102,7 @@ void Contact::calculateContactBasis() {
 		contactTangent[0].z = -mNormal.x * scalingFactor;
 
 		// the new Y axis is at right angles to the new x and z axes
-		contactTangent[1].x = mNormal.y * contactTangent[0].x;
+		contactTangent[1].x = mNormal.y * contactTangent[0].z;
 		contactTangent[1].y = mNormal.z * contactTangent[0].x - mNormal.x * contactTangent[0].z;
 		contactTangent[1].z = -mNormal.y * contactTangent[0].x;
 	}
@@ -214,7 +214,7 @@ Vector3 Contact::calculateFrictionImpulse(Matrix3* inverseInertiaTensors) {
 	impulseContact = impulseMatrix.transform(velToStop);
 
 	// check for extra friction
-	real planarImpulse = real_sqrt(impulseContact.y * impulseContact.y * impulseContact.z * impulseContact.z);
+	real planarImpulse = real_sqrt(impulseContact.y * impulseContact.y + impulseContact.z * impulseContact.z);
 	if (planarImpulse > impulseContact.x * mFriction) {
 		 // use dynamic friction
 		real inversePlanarImpulse = 1 / planarImpulse;
@@ -308,6 +308,8 @@ void Contact::applyPositionChange(Vector3 linearChange[2], Vector3 angularChange
 		if (mBodies[i]) {
 			// the linear and angular movements required are in proportion to the two inverse intertias
 			real isOtherDir = (i == 0) ? 1 : -1; // negative if it is the other body
+			// don't divide against zero and clear the changes+ return if it tries
+			if (totalInertia <= 0.00001f) { linearChange[0].clear(); linearChange[1].clear(); angularChange[0].clear(); angularChange[1].clear(); return; }
 			angularMove[i] = isOtherDir * penetration * (angularInertia[i] / totalInertia);
 			linearMove[i] = isOtherDir * penetration * (linearInertia[i] / totalInertia);
 
@@ -402,18 +404,24 @@ bool CollisionTests::checkCollide(Collider* c1, Collider* c2, CollisionData* dat
 }
 int CollisionTests::SphereSphereCollide(const SphereCollider& a, const SphereCollider& b, CollisionData* data)
 {
+	// check if we have more collisions to add, if not ignore
+	if (!data->canCreateMoreContacts()) return 0;
+
 	// get off set and normal
 	Vector3 offset = a.getAxis(3) - b.getAxis(3);
-	real dist = offset.squareMagnitude();
+	real distSquare = offset.squareMagnitude(); // noticed that this is square magnitude, rather than regular magnitude
 	real radiiSum = a.getRadius() + b.getRadius();
 
 	// early out if there is no penetration
-	if (dist >= radiiSum) return 0;
+	if (distSquare >= radiiSum * radiiSum) return 0;
 
+	real dist = real_sqrt(distSquare); // actual magnitude here
+	if (dist <= 0.0001f) return 0; // don't divide by 0
+	
 	// get penetration
 	real penetration = radiiSum - dist;
 
-	Vector3 normal = offset.unit();
+	Vector3 normal = offset / dist;
 
 	// get intersection point
 	Vector3 point = a.getAxis(3) - normal * a.getRadius();
@@ -435,6 +443,8 @@ int CollisionTests::SphereSphereCollide(const SphereCollider& a, const SphereCol
 }
 int CollisionTests::SpherePlaneCollide(const SphereCollider& a, const PlaneCollider& b, CollisionData* data)
 {
+	// check if we have more collisions to add, if not ignore
+	if (!data->canCreateMoreContacts()) return 0;
 	real distance = b.getNormal() * a.getAxis(3) - a.getRadius() - b.getOffset();
 
 	// exit if we are far away in a galaxy far away or nearby ig
