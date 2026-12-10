@@ -419,7 +419,7 @@ int CollisionTests::SphereSphereCollide(const SphereCollider& a, const SphereCol
 	if (dist <= 0.0001f) return 0; // don't divide by 0
 	
 	// get penetration
-	real penetration = radiiSum - dist;
+	real penetration = radiiSum - sqrt(dist);
 
 	Vector3 normal = offset / dist;
 

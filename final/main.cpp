@@ -37,12 +37,12 @@ struct AppSettings {
     cyclone::real mPlanetoidAngDamping = 1.0f;
 }_appSettings;
 
-const int BALL_COUNT = 8192; //1024, 2048, 4096, 8192, 16384, 32768;
+const int BALL_COUNT = 16384; //1024, 2048, 4096, 8192, 16384, 32768;
 const int ROOM_SIZE = 10;
 const int MAX_COLLISIONS = 500000;
-const int CELL_SIZE = 2;
+const int CELL_SIZE = 4;
 
-const int DEMO_ID = 0; // to switch demos fast for the presentation
+const int DEMO_ID = 1; // to switch demos fast for the presentation
 
 const float G = 2.67 * pow(10, -32);
 void createSolarSystem(PlanetManager& planetManager);
@@ -211,6 +211,7 @@ int main() {
                     p.second->incrementOverlapCount();
                 }
             }
+
             timerRegistry.stopTimer("Collision Check");
 
             // resolve
@@ -305,9 +306,9 @@ void createStressTest(PlanetManager& planetManager)
     // sun
     planetManager.registerPlanet(cyclone::Vector3(0, 0, 0), cyclone::Vector3(0, 0, 0), 2e19, 0.5, "sun");
     // asteriods
-    for (int i = 0; i < 4096; i++)
+    for (int i = 0; i < 16383; i++)
     {
-        float dist = RandomGenerator::getRandomFloat(3.29, 4.79);
+        float dist = RandomGenerator::getRandomFloat(3, 15);
         float height = RandomGenerator::getRandomFloat(-1, 1);
         float angle = RandomGenerator::getRandomFloat(0, 6.28);
 

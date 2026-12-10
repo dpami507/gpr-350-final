@@ -34,8 +34,13 @@ namespace cyclone
 				(int)ceil(min.y * mInverseSpacing),
 				(int)ceil(min.z * mInverseSpacing)
 			};
-			if (tempHashVec != hashVec)
-				mMap[tempHashVec].push_back(collider);
+			auto& vec = mMap[tempHashVec];
+			if(vec.empty())
+				vec.push_back(collider);
+			else
+				if (vec.back() != collider)
+					vec.push_back(collider);
+
 			// check positive axis
 			Vector3 max = colliderPos + (a * boundingLength);
 			tempHashVec = {
@@ -43,8 +48,11 @@ namespace cyclone
 				(int)ceil(max.y * mInverseSpacing),
 				(int)ceil(max.z * mInverseSpacing)
 			};
-			if (tempHashVec != hashVec)
-				mMap[tempHashVec].push_back(collider);
+			if (vec.empty())
+				vec.push_back(collider);
+			else
+				if (vec.back() != collider)
+					vec.push_back(collider);
 		}
 	}
 	void SpacialHashing::clear()

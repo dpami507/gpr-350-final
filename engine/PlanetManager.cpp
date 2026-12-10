@@ -26,7 +26,7 @@ void PlanetManager::init(int planetCount)
 	mRigidbodies.reserve(planetCount);
 	mGravityBodies.reserve(planetCount);
 
-	mSphereMesh = GenMeshSphere(0.5, 16, 16);
+	mSphereMesh = GenMeshSphere(1, 16, 16);
 	mShader = LoadShader("assets/sphereVert.glsl", "assets/sphereFrag.glsl");
 	mShader.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocationAttrib(mShader, "instanceTransform");
 
